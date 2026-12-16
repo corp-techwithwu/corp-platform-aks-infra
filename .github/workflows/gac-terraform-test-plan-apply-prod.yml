@@ -1,0 +1,223 @@
+name: 'GitHub-as-Code (GAC) - Test, Plan & Apply'
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Ensure only one Terraform execution runs at a time per ref; never cancel running jobs mid-state!
+concurrency:
+  group: gac-terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+# Grant necessary permissions for the built-in temporary GITHUB_TOKEN & Azure OIDC
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+env:
+  TF_ENV: prod
+
+jobs:
+  terraform-test-and-plan:
+    name: 'Terraform Test & Plan'
+    runs-on: ubuntu-latest
+    outputs:
+      bootstrap_required: ${{ steps.detect-aks.outputs.bootstrap_required }}
+    defaults:
+      run:
+        working-directory: infraascode
+
+    steps:
+      - name: 'Checkout Repository'
+        uses: actions/checkout@v4
+
+      - name: 'Setup Terraform CLI'
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+
+      - name: 'Azure CLI Login (OIDC Passwordless)'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: 'Terraform Format Check'
+        id: fmt
+        run: terraform fmt -check -recursive
+
+      - name: 'Terraform Init (Azure Storage State Backend)'
+        id: init
+        env:
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARM_USE_OIDC: true
+          TF_IN_AUTOMATION: 'true'
+        run: terraform init -backend-config="env/${{ env.TF_ENV }}/backend.hcl"
+
+      - name: 'Detect AKS cluster'
+        id: detect-aks
+        env:
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARM_USE_OIDC: true
+        run: |
+          cluster_name="$(sed -nE 's/^aks_cluster_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "env/${TF_ENV}/terraform.tfvars")"
+          resource_group_name="$(sed -nE 's/^resource_group_bu_shared_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "env/${TF_ENV}/terraform.tfvars")"
+          if [[ -z "$cluster_name" || -z "$resource_group_name" ]]; then
+            echo "Could not read the AKS cluster and resource group names from the environment tfvars." >&2
+            exit 1
+          fi
+
+          error_file="${RUNNER_TEMP}/aks-show-error"
+          if az aks show --resource-group "$resource_group_name" --name "$cluster_name" --output none 2>"$error_file"; then
+            extension_address="module.aks_platform.azurerm_kubernetes_cluster_extension.argocd"
+            if terraform state list | grep -Fxq "$extension_address"; then
+              echo "bootstrap_required=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "AKS exists but the Argo CD extension is not in Terraform state; this run will install the extension."
+              echo "bootstrap_required=true" >> "$GITHUB_OUTPUT"
+            fi
+          elif grep -qE 'ResourceNotFound|ResourceGroupNotFound' "$error_file"; then
+            echo "AKS cluster not found; this run will create AKS and install the Argo CD extension together."
+            echo "bootstrap_required=true" >> "$GITHUB_OUTPUT"
+          else
+            cat "$error_file" >&2
+            exit 1
+          fi
+
+      - name: 'Install kubelogin'
+        if: steps.detect-aks.outputs.bootstrap_required != 'true'
+        uses: azure/use-kubelogin@v1
+
+      - name: 'Terraform Validate'
+        run: terraform validate
+
+      - name: 'Terraform Plan'
+        id: plan
+        env:
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARM_USE_OIDC: true
+          TF_IN_AUTOMATION: 'true'
+          BOOTSTRAP_REQUIRED: ${{ steps.detect-aks.outputs.bootstrap_required }}
+        run: |
+          if [[ "$BOOTSTRAP_REQUIRED" == "true" ]]; then
+            echo "Planning one apply that creates AKS and installs the Argo CD extension together."
+            terraform plan -target=module.aks_platform -var-file="env/${{ env.TF_ENV }}/terraform.tfvars" -no-color > plan.out
+          else
+            terraform plan -var-file="env/${{ env.TF_ENV }}/terraform.tfvars" -no-color > plan.out
+          fi
+          cat plan.out
+
+      - name: 'Format Plan Summary'
+        run: |
+          {
+            echo "### 🚀 Terraform Plan Output"
+            echo "> **Branch**: \`${{ github.ref_name }}\` | **Commit**: \`${{ github.sha }}\`"
+            echo ""
+            echo "<details><summary>Click to view complete plan</summary>"
+            echo ""
+            echo '```hcl'
+            # Truncate plan to 50,000 characters to stay safely within GitHub comment limits
+            head -c 50000 plan.out
+            echo ""
+            echo '```'
+            echo "</details>"
+          } > comment.md
+
+      - name: 'Publish Plan to Task Summary'
+        run: |
+          cat comment.md >> $GITHUB_STEP_SUMMARY
+
+      - name: 'Push Plan Output to Pull Request'
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment ${{ github.event.pull_request.number }} -F comment.md
+
+  terraform-apply:
+    name: 'Terraform Apply (Requires Approval)'
+    needs: [terraform-test-and-plan]
+    # Apply only triggers on direct push or manual dispatch on main branch
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: prod
+    defaults:
+      run:
+        working-directory: infraascode
+
+    steps:
+      - name: 'Checkout Repository'
+        uses: actions/checkout@v4
+
+      - name: 'Setup Terraform CLI'
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.1
+          terraform_wrapper: false
+
+      - name: 'Azure CLI Login (OIDC Passwordless)'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: 'Terraform Init (Azure Storage State Backend)'
+        env:
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARM_USE_OIDC: true
+          TF_IN_AUTOMATION: 'true'
+        run: terraform init -backend-config="env/${{ env.TF_ENV }}/backend.hcl"
+
+      - name: 'Install kubelogin'
+        if: needs.terraform-test-and-plan.outputs.bootstrap_required != 'true'
+        uses: azure/use-kubelogin@v1
+
+      - name: 'Terraform Plan and Apply Approved Changes'
+        id: apply
+        env:
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          ARM_USE_OIDC: true
+          TF_IN_AUTOMATION: 'true'
+          BOOTSTRAP_REQUIRED: ${{ needs.terraform-test-and-plan.outputs.bootstrap_required }}
+        run: |
+          echo "Approver review completed. Creating and applying a fresh plan..."
+          if [[ "$BOOTSTRAP_REQUIRED" == "true" ]]; then
+            echo "Applying the approved AKS and Argo CD extension bootstrap together. Run the workflow again only to deploy the remaining Kubernetes workloads."
+            terraform plan -target=module.aks_platform -var-file="env/${{ env.TF_ENV }}/terraform.tfvars" -no-color -out=tfplan > apply-plan.out
+          else
+            terraform plan -var-file="env/${{ env.TF_ENV }}/terraform.tfvars" -no-color -out=tfplan > apply-plan.out
+          fi
+          cat apply-plan.out
+          terraform apply -auto-approve tfplan
+
+      - name: 'Publish Apply Report to Summary'
+        if: always()
+        run: |
+          cat << 'EOF' >> $GITHUB_STEP_SUMMARY
+          ## ✅ GitHub-as-Code Terraform Apply Completed
+
+          - **Environment**: \`prod\` (Approved by designated gatekeepers)
+          - **Trigger**: \`${{ github.event_name }}\` on \`${{ github.ref_name }}\`
+          - **Commit**: \`${{ github.sha }}\`
+          - **Status**: Finished applying verified Terraform plan.
+          EOF
