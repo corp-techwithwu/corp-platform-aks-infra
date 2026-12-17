@@ -6,9 +6,9 @@ metadata:
 spec:
   project: corp-bu-supply
   source:
-    repoURL: https://github.com/corp-techwithwu/corp-platform-aks-infra.git
+    repoURL: https://github.com/corp-techwithwu/corp-bu-eshop-app.git
     targetRevision: HEAD
-    path: apps/corp-bu-supply
+    path: /
   destination:
     server: https://kubernetes.default.svc
     namespace: corp-bu-supply-dev

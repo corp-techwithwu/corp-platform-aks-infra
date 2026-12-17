@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'infraascode/**'
   pull_request:
     branches:
       - main
+    paths:
+      - 'infraascode/**'
   workflow_dispatch:
 
 # Ensure only one Terraform execution runs at a time per ref; never cancel running jobs mid-state!

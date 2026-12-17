@@ -5,10 +5,14 @@ on:
     branches:
       - main
       - dev
+    paths:
+      - 'infraascode/**'
   pull_request:
     branches:
       - main
       - dev
+    paths:
+      - 'infraascode/**'
 
 permissions:
   id-token: write

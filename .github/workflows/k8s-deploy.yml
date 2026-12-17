@@ -1,0 +1,177 @@
+name: Kubernetes Test & Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'k8s/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'k8s/**'
+  workflow_dispatch:
+
+concurrency:
+  group: kubernetes-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  validate:
+    name: Validate Kubernetes configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Render Argo CD Helm chart
+        run: |
+          helm repo add argo https://argoproj.github.io/argo-helm
+          helm repo update argo
+          helm template argocd argo/argo-cd \
+            --version 7.7.12 \
+            --namespace argocd-prod \
+            --values k8s/argocd/values.yaml \
+            > "$RUNNER_TEMP/argocd-rendered.yaml"
+
+      - name: Parse Kubernetes and Helmfile YAML
+        run: |
+          kubectl kustomize k8s/argocd > "$RUNNER_TEMP/argocd-prod-resources.yaml"
+          ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_stream(File.read(path)) }; puts "YAML is valid."' \
+            k8s/argocd/helmfile.yaml \
+            k8s/argocd/kustomization.yaml \
+            k8s/argocd/values.yaml \
+            k8s/argocd/app-project.yaml \
+            k8s/argocd/application.yaml \
+            k8s/cilium/business-unit-isolation.yaml
+
+  pr-helm-diff:
+    name: Helm diff for trusted pull requests
+    needs: validate
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Install Helmfile
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.8'
+
+      - name: Build Helmfile
+        run: |
+          go install github.com/helmfile/helmfile@v0.169.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Helm diff plugin
+        run: helm plugin install https://github.com/databus23/helm-diff --version v3.9.12
+
+      - name: Install kubelogin
+        uses: azure/use-kubelogin@v1
+
+      - name: Azure CLI Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Connect to the prod AKS cluster
+        run: |
+          tfvars="infraascode/env/prod/terraform.tfvars"
+          cluster_name="$(sed -nE 's/^[[:space:]]*aks_cluster_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$tfvars")"
+          resource_group_name="$(sed -nE 's/^[[:space:]]*resource_group_bu_shared_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$tfvars")"
+          if [[ -z "$cluster_name" || -z "$resource_group_name" ]]; then
+            echo "Could not read the AKS cluster and resource group from $tfvars." >&2
+            exit 1
+          fi
+
+          az aks get-credentials \
+            --resource-group "$resource_group_name" \
+            --name "$cluster_name" \
+            --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Show production Helm diff
+        run: helmfile -f k8s/argocd/helmfile.yaml -e prod diff
+
+  deploy:
+    name: Deploy Kubernetes configuration to prod
+    needs: validate
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Install Helmfile
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.8'
+
+      - name: Build Helmfile
+        run: |
+          go install github.com/helmfile/helmfile@v0.169.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install kubelogin
+        uses: azure/use-kubelogin@v1
+
+      - name: Install Helm diff plugin
+        run: helm plugin install https://github.com/databus23/helm-diff --version v3.9.12
+
+      - name: Azure CLI Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Connect to the prod AKS cluster
+        run: |
+          tfvars="infraascode/env/prod/terraform.tfvars"
+          cluster_name="$(sed -nE 's/^[[:space:]]*aks_cluster_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$tfvars")"
+          resource_group_name="$(sed -nE 's/^[[:space:]]*resource_group_bu_shared_name[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$tfvars")"
+          if [[ -z "$cluster_name" || -z "$resource_group_name" ]]; then
+            echo "Could not read the AKS cluster and resource group from $tfvars." >&2
+            exit 1
+          fi
+
+          az aks get-credentials \
+            --resource-group "$resource_group_name" \
+            --name "$cluster_name" \
+            --overwrite-existing
+          kubelogin convert-kubeconfig -l azurecli
+
+      - name: Diff and install Argo CD
+        run: |
+          helmfile -f k8s/argocd/helmfile.yaml -e prod diff
+          helmfile -f k8s/argocd/helmfile.yaml -e prod sync
+
+      - name: Apply Cilium business-unit isolation
+        run: kubectl apply -f k8s/cilium/business-unit-isolation.yaml
+
+      - name: Apply production Argo CD project and application
+        run: kubectl apply -k k8s/argocd
