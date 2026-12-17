@@ -36,6 +36,4 @@ resource "azurerm_role_assignment" "namespace_access" {
   role_definition_name = each.value.aks_role
   principal_id         = azuread_group.namespace_access[each.key].object_id
   principal_type       = "Group"
-
-  depends_on = [module.kubernetes_workloads]
 }

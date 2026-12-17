@@ -10,28 +10,24 @@ locals {
 
   namespace_access_groups = {
     for group in flatten([
-      for namespace in var.kubernetes_namespaces : [
+      for config in values(var.business_units) : [
         {
-          namespace = namespace
+          namespace = config.namespace
           team      = "leader"
           aks_role  = "Azure Kubernetes Service RBAC Admin"
         },
         {
-          namespace = namespace
+          namespace = config.namespace
           team      = "developer"
           aks_role  = "Azure Kubernetes Service RBAC Writer"
         },
         {
-          namespace = namespace
+          namespace = config.namespace
           team      = "qa"
           aks_role  = "Azure Kubernetes Service RBAC Reader"
         },
       ]
     ]) : "${group.namespace}-${group.team}" => group
-  }
-
-  business_unit_namespaces = {
-    for business_unit, config in var.business_units : config.namespace => business_unit
   }
 
   # Normalized organization string

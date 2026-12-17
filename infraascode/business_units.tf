@@ -14,7 +14,7 @@ module "corp_bu_eshop" {
   existing_log_analytics_workspace_id = var.existing_log_analytics_workspace_id
   tags                                = local.tags
 
-  depends_on = [module.aks_platform, module.kubernetes_workloads]
+  depends_on = [module.aks_platform]
 }
 
 module "corp_bu_supply" {
@@ -30,5 +30,5 @@ module "corp_bu_supply" {
   existing_log_analytics_workspace_id = var.existing_log_analytics_workspace_id
   tags                                = local.tags
 
-  depends_on = [module.aks_platform, module.kubernetes_workloads]
+  depends_on = [module.aks_platform]
 }

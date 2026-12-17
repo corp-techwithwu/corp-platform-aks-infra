@@ -6,9 +6,6 @@ terraform {
     azuread = {
       source = "hashicorp/azuread"
     }
-    kubernetes = {
-      source = "hashicorp/kubernetes"
-    }
   }
 }
 

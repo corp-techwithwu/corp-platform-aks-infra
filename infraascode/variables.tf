@@ -121,28 +121,6 @@ variable "business_units" {
   }
 }
 
-variable "kubernetes_namespaces" {
-  description = "Environment-specific list of Kubernetes namespaces to manage."
-  type        = list(string)
-
-  validation {
-    condition = (
-      length(var.kubernetes_namespaces) == length(toset(var.kubernetes_namespaces)) &&
-      alltrue([
-        for namespace in var.kubernetes_namespaces :
-        length(namespace) <= 63 &&
-        can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", namespace)) &&
-        endswith(namespace, "-${var.environment}")
-      ]) &&
-      alltrue([
-        for config in values(var.business_units) :
-        contains(var.kubernetes_namespaces, config.namespace)
-      ])
-    )
-    error_message = "kubernetes_namespaces must contain unique valid namespace names for the selected environment and include every business-unit namespace."
-  }
-}
-
 ###############################################################################
 # Observability Variables (Existing Resources Only - No Creation)
 ###############################################################################

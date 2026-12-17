@@ -31,12 +31,13 @@ output "aks_kubelet_identity_object_id" {
 
 output "cluster_endpoint" {
   description = "Kubernetes API server endpoint."
-  value       = try(module.aks.host, "")
+  value       = module.aks.host
+  sensitive   = true
 }
 
 output "cluster_ca_certificate" {
-  description = "Base64 encoded cluster CA certificate."
-  value       = try(module.aks.cluster_ca_certificate, "")
+  description = "Base64 encoded AKS cluster CA certificate used for TLS server verification."
+  value       = module.aks.cluster_ca_certificate
   sensitive   = true
 }
 

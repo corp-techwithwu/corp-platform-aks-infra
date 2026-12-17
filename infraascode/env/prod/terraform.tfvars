@@ -20,11 +20,6 @@ business_units = {
   }
 }
 
-kubernetes_namespaces = [
-  "corp-bu-eshop-prod",
-  "corp-bu-supply-prod",
-]
-
 # Network CIDRs
 vnet_address_space = ["10.100.0.0/16"]
 subnets = [

@@ -253,10 +253,10 @@ output "argocd_namespace" {
 
 output "namespace_bu_supply" {
   description = "Configured name of the supply Kubernetes namespace."
-  value       = module.kubernetes_workloads.kubernetes_namespaces[var.business_units["supply"].namespace]
+  value       = var.business_units["supply"].namespace
 }
 
 output "namespace_bu_eshop" {
   description = "Configured name of the eShop Kubernetes namespace."
-  value       = module.kubernetes_workloads.kubernetes_namespaces[var.business_units["eshop"].namespace]
+  value       = var.business_units["eshop"].namespace
 }

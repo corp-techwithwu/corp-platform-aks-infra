@@ -1,6 +1,6 @@
 ###############################################################################
 # AKS Platform Sub-Module
-# Provisions rg_bu_shared, AVM ACR, AKS, the shared Key Vault, and access roles
+# Provisions shared platform resources and configured AKS workload namespaces
 ###############################################################################
 
 # 1. Azure Container Registry (AVM Module)
