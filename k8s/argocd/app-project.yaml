@@ -1,0 +1,14 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: corp-bu-supply
+  namespace: argocd-nonprod
+spec:
+  description: Applications owned by the supply business unit.
+  sourceRepos:
+    - https://github.com/corp-techwithwu/corp-platform-aks-infra.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: corp-bu-supply-dev
+    - server: https://kubernetes.default.svc
+      namespace: corp-bu-supply-prod

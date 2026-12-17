@@ -30,6 +30,10 @@ locals {
     ]) : "${group.namespace}-${group.team}" => group
   }
 
+  business_unit_namespaces = {
+    for business_unit, config in var.business_units : config.namespace => business_unit
+  }
+
   # Normalized organization string
   org_clean = lower(replace(var.organization, "/[^a-zA-Z0-9]/", ""))
 

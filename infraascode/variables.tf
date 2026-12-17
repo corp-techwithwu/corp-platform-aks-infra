@@ -232,13 +232,3 @@ variable "sql_database_sku" {
   type        = string
   default     = "Basic"
 }
-
-###############################################################################
-# Argo CD Variables
-###############################################################################
-
-variable "argocd_server_service_type" {
-  description = "Kubernetes service type for the Argo CD server."
-  type        = string
-  default     = "ClusterIP"
-}

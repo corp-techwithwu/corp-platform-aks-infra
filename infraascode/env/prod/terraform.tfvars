@@ -62,5 +62,3 @@ acr_sku = "Basic"
 
 # Azure SQL Server & Database
 sql_database_sku = "Basic"
-# Argo CD Configuration
-argocd_server_service_type = "ClusterIP"

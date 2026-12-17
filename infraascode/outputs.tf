@@ -251,11 +251,6 @@ output "argocd_namespace" {
   value       = local.argocd_namespace
 }
 
-output "argocd_extension_version" {
-  description = "Version of the Argo CD AKS cluster extension."
-  value       = module.aks_platform.argocd_extension_version
-}
-
 output "namespace_bu_supply" {
   description = "Configured name of the supply Kubernetes namespace."
   value       = module.kubernetes_workloads.kubernetes_namespaces[var.business_units["supply"].namespace]

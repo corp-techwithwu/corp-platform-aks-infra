@@ -8,8 +8,6 @@ module "aks_platform" {
   key_vault_name                       = local.aks_key_vault_name
   acr_sku                              = var.acr_sku
   aks_cluster_name                     = var.aks_cluster_name
-  argocd_namespace                     = local.argocd_namespace
-  argocd_server_service_type           = var.argocd_server_service_type
   admin_group_object_id                = azuread_group.aks_admin.object_id
   aks_dns_prefix                       = local.aks_dns_prefix
   aks_kubernetes_version               = var.aks_kubernetes_version

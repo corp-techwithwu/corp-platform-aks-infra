@@ -11,6 +11,7 @@ resource "kubernetes_namespace" "workload" {
     labels = {
       "kubernetes.io/metadata.name" = each.value
       "environment"                 = var.environment
+      "business-unit"               = lookup(var.business_unit_namespaces, each.value, "shared")
     }
   }
 }

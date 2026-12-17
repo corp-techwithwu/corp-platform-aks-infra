@@ -85,7 +85,7 @@ Kubernetes namespaces:
 | **Azure Provider** | `hashicorp/azurerm` | `~> 4.35` | Core Azure resource lifecycle provider |
 | **Microsoft Entra Provider** | `hashicorp/azuread` | `~> 3.0` | Creates the AKS access and eShop database administrator groups |
 | **Kubernetes** | `hashicorp/kubernetes` | `~> 2.35` | Manages configured Kubernetes namespaces |
-| **Argo CD** | AKS cluster extension `Microsoft.ArgoCD` | Azure-managed | Installs and upgrades Argo CD on the AKS cluster |
+| **Argo CD** | Helm chart in `k8s/argocd/helmfile.yaml` | Helmfile-managed | Installs Argo CD and configures the supply application |
 
 ---
 
@@ -114,6 +114,7 @@ Kubernetes namespaces:
   ```
 - Key Vault public endpoints allow public network traffic; secret access remains controlled by Entra RBAC. eShop SQL also uses a public endpoint, and its firewall permits all public IPv4 addresses; restrict this rule to trusted client ranges before production use.
 - Cilium policies on AKS provide the workload-level namespace and port controls described below.
+- Terraform labels configured business-unit namespaces with their business-unit name for Cilium policy selection.
 
 ### 3. Observability (Existing Resources Only)
 - No new Log Analytics or Azure Monitor workspaces are created.
@@ -122,12 +123,7 @@ Kubernetes namespaces:
 
 ### 4. Cilium & Baseline Network Policies
 - AKS installs and manages Cilium through `network_plugin = "azure"`, `network_plugin_mode = "overlay"`, `network_data_plane = "cilium"`, and `network_policy = "cilium"`. Do not deploy a second Cilium Helm release.
-- CiliumNetworkPolicy resources manage the baseline rules:
-  - Same-namespace ingress is allowed in the configured supply and eShop namespaces, with a kube-system-only metrics exception.
-  - Application ingress is limited to same-namespace pods, with a kube-system metrics exception for eShop; neither BU has cross-namespace egress allowances, so they cannot communicate with each other.
-  - `allow-coredns-egress`: Permits UDP/TCP port 53 traffic to `kube-system` CoreDNS.
-  - `allow-observability-metrics`: Permits Prometheus / metric scraping from `kube-system`.
-  - Each business unit's workload identity policy permits only labeled workload pods to reach Microsoft Entra ID and its own Key Vault over HTTPS. The eShop policy additionally permits SQL Server access.
+- `k8s/cilium/business-unit-isolation.yaml` defines reciprocal cluster-wide deny policies for eShop and supply. They block ingress and egress between the two business units while leaving other namespace traffic unchanged.
 
 ### 5. Key Vault CSI and Workload Identity
 - AKS enables the OIDC issuer, workload identity, and the Key Vault Secrets Store CSI add-on with secret rotation.
@@ -164,11 +160,11 @@ Kubernetes namespaces:
   ```
 
 ### 8. Argo CD Installation
-- Argo CD is installed and upgraded by the AKS cluster extension `Microsoft.ArgoCD`.
-- The extension is installed into the environment-specific namespace such as `argocd-dev` or `argocd-prod`. Terraform does not manage Argo CD Applications or repository credentials.
-- Terraform waits for the AKS module's post-create cluster update to finish before installing the extension, avoiding overlapping AKS control-plane operations.
-- If extension installation times out, inspect `kubectl get events -n <argocd-namespace> --sort-by=.lastTimestamp` and the extension's pods/logs; the timeout can also indicate a pod scheduling, image-pull, or readiness issue that requires cluster-side investigation.
-- No public Argo CD endpoint is required. The GitHub workflow uses `kubelogin` only after AKS exists and Terraform needs to manage Kubernetes namespaces; it does not fetch or convert a kubeconfig.
+- Argo CD is installed from the pinned upstream Helm chart using `k8s/argocd/helmfile.yaml`; Terraform provisions AKS but does not manage the Argo CD release.
+- The Helmfile environments create `argocd-nonprod` for dev and `argocd-prod` for prod. Run `helmfile -f k8s/argocd/helmfile.yaml -e dev apply` or use `-e prod`.
+- Apply `k8s/argocd/app-project.yaml` and `k8s/argocd/application.yaml` after installing the chart. The application points at `apps/corp-bu-supply` in this repository.
+- On clusters previously using the `Microsoft.ArgoCD` extension, remove the extension before installing the Helm release. Review and apply the Terraform plan that removes the extension, then install Argo CD with Helmfile; this handoff can interrupt Argo CD.
+- No public Argo CD endpoint is required. The Argo CD server is configured as `ClusterIP`.
 
 ### 9. Cost-optimized SKUs
 - ACR uses **Basic**, the eShop Azure SQL Database uses **Basic** (2 GB limit), and Key Vault uses **Standard**.
@@ -206,15 +202,15 @@ terraform fmt -check -recursive
 terraform validate
 ```
 
-For a brand-new deployment, bootstrap AKS and install the Argo CD extension together in one Terraform apply. This step creates the AKS administrator Entra group and uses the Azure and Entra providers, but does not require `kubelogin` or an existing kubeconfig:
+For a brand-new deployment, bootstrap AKS first. This step creates the AKS administrator Entra group and uses the Azure and Entra providers, but does not require `kubelogin` or an existing kubeconfig:
 
 ```bash
 terraform apply -target=module.aks_platform -var-file="env/dev/terraform.tfvars"
 ```
 
-That single apply creates the AKS cluster and the `Microsoft.ArgoCD` extension. Terraform's Kubernetes provider authenticates with `kubelogin`; run a later full plan/apply to create the namespaces, namespace access groups, and role assignments from `kubernetes_namespaces`. The GitHub workflow follows these two phases automatically; the second run is not needed to install Argo CD.
+After AKS is ready, install Argo CD with `helmfile -f k8s/argocd/helmfile.yaml -e dev apply` (or `-e prod`) using a kubeconfig with cluster access. Terraform's Kubernetes provider authenticates with `kubelogin`; run a later full plan/apply to create the namespaces, namespace access groups, and role assignments from `kubernetes_namespaces`.
 
-For an existing environment previously managed by the Helm release and Argo CD provider, treat this as a state migration: back up remote state, retire the old provider-managed resources while their provider configuration is still available, and remove the old Helm installation before creating the extension. Review the migration plan carefully; Argo CD may be interrupted during the handoff.
+For an existing environment previously managed by the AKS extension, back up remote state and review the plan that removes the extension before applying it. Install the Helm release after the extension is removed; Argo CD may be interrupted during the handoff.
 
 ### Step 3: Generate Execution Plan
 Run `terraform plan` specifying the target environment's variable file:

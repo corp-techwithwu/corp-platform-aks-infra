@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: corp-bu-supply
+  namespace: argocd-nonprod
+spec:
+  project: corp-bu-supply
+  source:
+    repoURL: https://github.com/corp-techwithwu/corp-platform-aks-infra.git
+    targetRevision: HEAD
+    path: apps/corp-bu-supply
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: corp-bu-supply-dev
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=false
