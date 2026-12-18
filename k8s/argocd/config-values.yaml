@@ -4,3 +4,7 @@ applications:
     project: corp-bu-supply
     repoURL: https://github.com/corp-techwithwu/corp-bu-eshop-app.git
     destinationNamespace: corp-bu-supply
+    sourcePaths:
+      dev: src/dev
+      qa: src/qa
+      prod: src/prod

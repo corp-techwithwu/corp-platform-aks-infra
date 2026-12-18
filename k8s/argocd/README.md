@@ -13,11 +13,12 @@ environment-specific Applications, then applies the Cilium isolation policies.
 The dev environment creates namespaces and Applications for both `dev` and
 `qa`; production creates only the `prod` namespace and Application.
 
-Application repository-to-namespace mappings are defined in
+Application repository-to-namespace and source-path mappings are defined in
 `k8s/argocd/config-values.yaml`. Each entry sets `repoURL`,
-`destinationNamespace`, and the matching AppProject. Environment-specific
-destinations are selected from `values-dev.yaml` (`dev` and `qa`) or
-`values-prod.yaml` (`prod`). For example:
+`destinationNamespace`, the matching AppProject, and a `sourcePaths` entry for
+each environment. Environment-specific destinations and source paths are
+selected from `values-dev.yaml` (`dev` and `qa`) or `values-prod.yaml`
+(`prod`). For example:
 
 ```yaml
 applications:
@@ -25,11 +26,15 @@ applications:
     project: corp-bu-supply
     repoURL: https://github.com/corp-techwithwu/corp-bu-supply-app.git
     destinationNamespace: corp-bu-supply
+    sourcePaths:
+      dev: src/dev
+      qa: src/qa
+      prod: src/prod
 ```
 
-Each generated Application reads the path configured in its `spec.source.path`
-from its mapped repository. Add workload manifests to that repository path
-before syncing the Application.
+Each generated Application uses the `sourcePaths` entry matching its
+environment as `spec.source.path`. Add workload manifests to that repository
+path before syncing the Application.
 
 Terraform provisions AKS but does not install Argo CD. On existing clusters
 previously using the `Microsoft.ArgoCD` AKS extension, remove that extension

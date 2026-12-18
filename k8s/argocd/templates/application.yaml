@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: {{ $app.repoURL }}
     targetRevision: HEAD
-    path: /
+    path: {{ required (printf "Set sourcePaths.%s for application %s." $environment $app.name) (index $app.sourcePaths $environment) | quote }}
   destination:
     server: https://kubernetes.default.svc
     namespace: {{ printf "%s-%s" $app.destinationNamespace $environment }}
