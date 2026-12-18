@@ -40,9 +40,7 @@ releases:
       - "argocd/argocd"
     values:
       - argocd/config-values.yaml
-    set:
-      - name: environment
-        value: "{{ .Environment.Name }}"
+      - argocd/values-{{ .Environment.Name }}.yaml
     wait: true
 
   - name: cilium-business-unit-isolation

@@ -15,7 +15,9 @@ The dev environment creates namespaces and Applications for both `dev` and
 
 Application repository-to-namespace mappings are defined in
 `k8s/argocd/config-values.yaml`. Each entry sets `repoURL`,
-`destinationNamespace`, and the matching AppProject. For example:
+`destinationNamespace`, and the matching AppProject. Environment-specific
+destinations are selected from `values-dev.yaml` (`dev` and `qa`) or
+`values-prod.yaml` (`prod`). For example:
 
 ```yaml
 applications:

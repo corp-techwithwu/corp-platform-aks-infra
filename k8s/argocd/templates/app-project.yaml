@@ -10,13 +10,8 @@ spec:
   sourceRepos:
     - {{ $app.repoURL }}
   destinations:
-{{- if eq $.Values.environment "prod" }}
+{{- range $environment := (required "Set environments for Argo CD applications." $.Values.environments) }}
     - server: https://kubernetes.default.svc
-      namespace: {{ printf "%s-%s" $app.destinationNamespace "prod" }}
-{{- else }}
-{{- range list "dev" "qa" }}
-    - server: https://kubernetes.default.svc
-      namespace: {{ printf "%s-%s" $app.destinationNamespace . }}
-{{- end }}
+      namespace: {{ printf "%s-%s" $app.destinationNamespace $environment }}
 {{- end }}
 {{- end }}

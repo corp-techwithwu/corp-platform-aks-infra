@@ -66,12 +66,12 @@ jobs:
           helm template argocd-config-dev k8s/argocd \
             --namespace argocd \
             --values k8s/argocd/config-values.yaml \
-            --set environment=dev \
+            --values k8s/argocd/values-dev.yaml \
             > "$RUNNER_TEMP/argocd-config-dev-rendered.yaml"
           helm template argocd-config-prod k8s/argocd \
             --namespace argocd \
             --values k8s/argocd/config-values.yaml \
-            --set environment=prod \
+            --values k8s/argocd/values-prod.yaml \
             > "$RUNNER_TEMP/argocd-config-prod-rendered.yaml"
 
       - name: Parse Kubernetes and Helmfile YAML
@@ -80,6 +80,8 @@ jobs:
             k8s/helmfile.yaml \
             k8s/argocd/values.yaml \
             k8s/argocd/config-values.yaml \
+            k8s/argocd/values-dev.yaml \
+            k8s/argocd/values-prod.yaml \
             k8s/argocd/Chart.yaml \
             k8s/namespaces/Chart.yaml \
             k8s/namespaces/values.yaml \

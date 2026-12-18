@@ -1,9 +1,5 @@
-{{- $environments := list "dev" "qa" }}
-{{- if eq .Values.environment "prod" }}
-{{- $environments = list "prod" }}
-{{- end }}
 {{- range $app := .Values.applications }}
-{{- range $environment := $environments }}
+{{- range $environment := (required "Set environments for Argo CD applications." $.Values.environments) }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -21,6 +17,6 @@ spec:
     namespace: {{ printf "%s-%s" $app.destinationNamespace $environment }}
   syncPolicy:
     syncOptions:
-      - CreateNamespace=false
+      - CreateNamespace=true
 {{- end }}
 {{- end }}
