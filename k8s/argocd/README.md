@@ -9,7 +9,9 @@ helmfile -f k8s/helmfile.yaml -e dev apply
 
 Use `-e prod` for production. The Helmfile dependency order creates the
 business-unit namespaces, installs Argo CD, applies the Argo CD project and
-application, then applies the Cilium isolation policies.
+environment-specific Applications, then applies the Cilium isolation policies.
+The dev environment creates namespaces and Applications for both `dev` and
+`qa`; production creates only the `prod` namespace and Application.
 
 Application repository-to-namespace mappings are defined in
 `k8s/argocd/config-values.yaml`. Each entry sets `repoURL`,
@@ -23,13 +25,9 @@ applications:
     destinationNamespace: corp-bu-supply
 ```
 
-The application reads `apps/corp-bu-supply` from this repository. The repository
-URL is its Git clone URL; the directory is configured separately as the
-Application's `spec.source.path`. The raw application manifests target the `argocd` namespace and the dev supply
-namespace; the Kustomize configuration changes the supply destination to
-`corp-bu-supply-prod`.
-The target directory is not present in this repository yet; add the supply
-workload manifests there before syncing the Application.
+Each generated Application reads the path configured in its `spec.source.path`
+from its mapped repository. Add workload manifests to that repository path
+before syncing the Application.
 
 Terraform provisions AKS but does not install Argo CD. On existing clusters
 previously using the `Microsoft.ArgoCD` AKS extension, remove that extension

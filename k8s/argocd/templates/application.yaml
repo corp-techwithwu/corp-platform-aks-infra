@@ -1,9 +1,14 @@
+{{- $environments := list "dev" "qa" }}
+{{- if eq .Values.environment "prod" }}
+{{- $environments = list "prod" }}
+{{- end }}
 {{- range $app := .Values.applications }}
+{{- range $environment := $environments }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: {{ $app.name }}
+  name: {{ printf "%s-%s" $app.name $environment }}
   namespace: {{ $.Values.namespace }}
 spec:
   project: {{ $app.project }}
@@ -13,8 +18,9 @@ spec:
     path: /
   destination:
     server: https://kubernetes.default.svc
-    namespace: {{ printf "%s-%s" $app.destinationNamespace $.Values.environment }}
+    namespace: {{ printf "%s-%s" $app.destinationNamespace $environment }}
   syncPolicy:
     syncOptions:
       - CreateNamespace=false
+{{- end }}
 {{- end }}

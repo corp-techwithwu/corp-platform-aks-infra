@@ -10,8 +10,13 @@ spec:
   sourceRepos:
     - {{ $app.repoURL }}
   destinations:
-{{- range $.Values.applicationEnvironments }}
+{{- if eq $.Values.environment "prod" }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ printf "%s-%s" $app.destinationNamespace "prod" }}
+{{- else }}
+{{- range list "dev" "qa" }}
     - server: https://kubernetes.default.svc
       namespace: {{ printf "%s-%s" $app.destinationNamespace . }}
+{{- end }}
 {{- end }}
 {{- end }}

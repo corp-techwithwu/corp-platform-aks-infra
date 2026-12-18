@@ -1,5 +1,6 @@
-{{- $environment := required "Set environment to dev or prod." .Values.environment }}
-{{- range $unit := .Values.businessUnits }}
+{{- $environments := required "Set environments to create." .Values.environments }}
+{{- range $environment := $environments }}
+{{- range $unit := $.Values.businessUnits }}
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -10,4 +11,5 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
 ---
+{{- end }}
 {{- end }}

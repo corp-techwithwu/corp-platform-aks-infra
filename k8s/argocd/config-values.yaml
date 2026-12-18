@@ -1,8 +1,4 @@
 namespace: argocd
-applicationEnvironments:
-  - dev
-  - qa
-  - prod
 applications:
   - name: corp-bu-supply
     project: corp-bu-supply
