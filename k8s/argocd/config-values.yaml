@@ -1,5 +1,10 @@
 namespace: argocd
-supplyNamespaces:
-  - corp-bu-supply-dev
-  - corp-bu-supply-qa
-  - corp-bu-supply-prod
+applicationEnvironments:
+  - dev
+  - qa
+  - prod
+applications:
+  - name: corp-bu-supply
+    project: corp-bu-supply
+    repoURL: https://github.com/corp-techwithwu/corp-bu-eshop-app.git
+    destinationNamespace: corp-bu-supply

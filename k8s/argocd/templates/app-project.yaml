@@ -1,14 +1,17 @@
+{{- range $app := .Values.applications }}
+---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
-  name: corp-bu-supply
-  namespace: {{ .Values.namespace }}
+  name: {{ $app.project }}
+  namespace: {{ $.Values.namespace }}
 spec:
-  description: Applications owned by the supply business unit.
+  description: Applications owned by {{ $app.project }}.
   sourceRepos:
-    - https://github.com/corp-techwithwu/corp-bu-eshop-app.git
+    - {{ $app.repoURL }}
   destinations:
-{{- range .Values.supplyNamespaces }}
+{{- range $.Values.applicationEnvironments }}
     - server: https://kubernetes.default.svc
-      namespace: {{ . }}
+      namespace: {{ printf "%s-%s" $app.destinationNamespace . }}
+{{- end }}
 {{- end }}

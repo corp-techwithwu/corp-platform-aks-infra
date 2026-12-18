@@ -11,6 +11,18 @@ Use `-e prod` for production. The Helmfile dependency order creates the
 business-unit namespaces, installs Argo CD, applies the Argo CD project and
 application, then applies the Cilium isolation policies.
 
+Application repository-to-namespace mappings are defined in
+`k8s/argocd/config-values.yaml`. Each entry sets `repoURL`,
+`destinationNamespace`, and the matching AppProject. For example:
+
+```yaml
+applications:
+  - name: corp-bu-supply
+    project: corp-bu-supply
+    repoURL: https://github.com/corp-techwithwu/corp-bu-supply-app.git
+    destinationNamespace: corp-bu-supply
+```
+
 The application reads `apps/corp-bu-supply` from this repository. The repository
 URL is its Git clone URL; the directory is configured separately as the
 Application's `spec.source.path`. The raw application manifests target the `argocd` namespace and the dev supply
