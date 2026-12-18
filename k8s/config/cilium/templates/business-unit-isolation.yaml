@@ -6,26 +6,17 @@ metadata:
 spec:
   # select all Pods in namespaces that start with "corp-bu-"
   endpointSelector:
-    matchExpressions:
-      - key: k8s:io.cilium.k8s.namespace.name
-        operator: HasPrefix
-        values:
-          - "corp-bu-"
+    matchLabels:
+      corp-bu: "true"
   
   # ===== deny ingress: Pods from other corp-bu- namespaces cannot access me =====
   ingressDeny:
     - fromEndpoints:
-        - matchExpressions:
-            - key: k8s:io.cilium.k8s.namespace.name
-              operator: HasPrefix
-              values:
-                - "corp-bu-"
+        - matchLabels:
+            corp-bu: "true"
   
   # ===== deny egress: I cannot access Pods in other corp-bu- namespaces =====
   egressDeny:
     - toEndpoints:
-        - matchExpressions:
-            - key: k8s:io.cilium.k8s.namespace.name
-              operator: HasPrefix
-              values:
-                - "corp-bu-"
+        - matchLabels:
+            corp-bu: "true"
