@@ -33,9 +33,21 @@ releases:
     wait: true
     timeout: 600
 
+  - name: argocd-config
+    namespace: argocd
+    chart: ./argocd
+    needs:
+      - "argocd/argocd"
+    values:
+      - argocd/config-values.yaml
+    set:
+      - name: environment
+        value: "{{ .Environment.Name }}"
+    wait: true
+
   - name: cilium-business-unit-isolation
     namespace: default
     chart: ./cilium
     needs:
-      - "argocd/argocd"
+      - "argocd/argocd-config"
     wait: true

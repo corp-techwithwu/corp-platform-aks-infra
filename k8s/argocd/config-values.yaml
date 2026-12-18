@@ -1,0 +1,5 @@
+namespace: argocd
+supplyNamespaces:
+  - corp-bu-supply-dev
+  - corp-bu-supply-qa
+  - corp-bu-supply-prod

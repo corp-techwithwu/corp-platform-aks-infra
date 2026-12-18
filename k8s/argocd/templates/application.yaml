@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: corp-bu-supply
-  namespace: argocd
+  namespace: {{ .Values.namespace }}
 spec:
   project: corp-bu-supply
   source:
@@ -11,7 +11,7 @@ spec:
     path: /
   destination:
     server: https://kubernetes.default.svc
-    namespace: corp-bu-supply-dev
+    namespace: corp-bu-supply-{{ .Values.environment }}
   syncPolicy:
     syncOptions:
       - CreateNamespace=false

@@ -8,20 +8,8 @@ helmfile -f k8s/helmfile.yaml -e dev apply
 ```
 
 Use `-e prod` for production. The Helmfile dependency order creates the
-business-unit namespaces, installs Argo CD, then applies the Cilium isolation
-policies. Argo CD can also be installed from this directory with:
-
-```powershell
-helmfile -f k8s/argocd/helmfile.yaml apply
-```
-
-`helmfile diff` requires the Helm Diff plugin and shows the changes
-before applying them. After installation, apply the Argo CD project and
-application:
-
-```powershell
-kubectl apply -k k8s/argocd
-```
+business-unit namespaces, installs Argo CD, applies the Argo CD project and
+application, then applies the Cilium isolation policies.
 
 The application reads `apps/corp-bu-supply` from this repository. The repository
 URL is its Git clone URL; the directory is configured separately as the

@@ -80,7 +80,7 @@ Kubernetes namespaces:
 | **Key Vault** | `Azure/avm-res-keyvault-vault/azurerm` | `~> 0.9.0` | Secret store with RBAC auth and public endpoint |
 | **Azure Provider** | `hashicorp/azurerm` | `~> 4.35` | Core Azure resource lifecycle provider |
 | **Microsoft Entra Provider** | `hashicorp/azuread` | `~> 3.0` | Creates the AKS access and eShop database administrator groups |
-| **Argo CD** | Helm chart in `k8s/helmfile.yaml` | Helmfile-managed | Installs namespaces, Argo CD, and Cilium policies |
+| **Argo CD** | Helm chart in `k8s/helmfile.yaml` | Helmfile-managed | Installs namespaces, Argo CD, Argo CD configuration, and Cilium policies |
 
 ---
 
@@ -152,7 +152,7 @@ Kubernetes namespaces:
 
 ### 8. Argo CD Installation
 - Argo CD is installed from the pinned upstream Helm chart using `k8s/helmfile.yaml`; Terraform provisions AKS but does not manage the Argo CD release.
-- Helmfile installs the namespace chart, Argo CD, and Cilium policies in dependency order. Argo CD is installed in the fixed `argocd` namespace for both environments. Run `helmfile -f k8s/helmfile.yaml -e dev apply` or use `-e prod`.
+- Helmfile installs the namespace chart, Argo CD, Argo CD project/application configuration, and Cilium policies in dependency order. Argo CD is installed in the fixed `argocd` namespace for both environments. Run `helmfile -f k8s/helmfile.yaml -e dev apply` or use `-e prod`.
 - Apply `k8s/argocd/app-project.yaml` and `k8s/argocd/application.yaml` after installing the chart. The application points at `apps/corp-bu-supply` in this repository.
 - On clusters previously using the `Microsoft.ArgoCD` extension, remove the extension before installing the Helm release. Review and apply the Terraform plan that removes the extension, then install Argo CD with Helmfile; this handoff can interrupt Argo CD.
 - No public Argo CD endpoint is required. The Argo CD server is configured as `ClusterIP`.
@@ -199,7 +199,7 @@ For a brand-new deployment, bootstrap AKS first:
 terraform apply -target=module.aks_platform -var-file="env/dev/terraform.tfvars"
 ```
 
-After AKS is ready, run `helmfile -f k8s/helmfile.yaml -e dev apply` from the repository root (or use `-e prod`). This creates the business-unit namespaces before installing Argo CD, then applies Cilium policies. Run a normal Terraform plan/apply afterward so namespace-scoped role assignments target existing namespaces. Terraform does not configure a Kubernetes provider, so its plans do not require a live Kubernetes API connection.
+After AKS is ready, run `helmfile -f k8s/helmfile.yaml -e dev apply` from the repository root (or use `-e prod`). This creates the business-unit namespaces, installs Argo CD, applies the Argo CD project and application, then applies Cilium policies. Run a normal Terraform plan/apply afterward so namespace-scoped role assignments target existing namespaces. Terraform does not configure a Kubernetes provider, so its plans do not require a live Kubernetes API connection.
 
 For an existing environment previously managed by the AKS extension, back up remote state and review the plan that removes the extension before applying it. Install the Helm release after the extension is removed; Argo CD may be interrupted during the handoff.
 

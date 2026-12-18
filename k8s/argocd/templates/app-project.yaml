@@ -2,15 +2,13 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: corp-bu-supply
-  namespace: argocd
+  namespace: {{ .Values.namespace }}
 spec:
   description: Applications owned by the supply business unit.
   sourceRepos:
     - https://github.com/corp-techwithwu/corp-bu-eshop-app.git
   destinations:
+{{- range .Values.supplyNamespaces }}
     - server: https://kubernetes.default.svc
-      namespace: corp-bu-supply-dev
-    - server: https://kubernetes.default.svc
-      namespace: corp-bu-supply-qa
-    - server: https://kubernetes.default.svc
-      namespace: corp-bu-supply-prod
+      namespace: {{ . }}
+{{- end }}

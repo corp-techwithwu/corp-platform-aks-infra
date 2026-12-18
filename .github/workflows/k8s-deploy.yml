@@ -49,6 +49,7 @@ jobs:
           helm lint k8s/namespaces --values k8s/namespaces/values-dev.yaml
           helm lint k8s/namespaces --values k8s/namespaces/values-prod.yaml
           helm lint k8s/cilium
+          helm lint k8s/argocd
           helm template business-unit-namespaces-dev k8s/namespaces \
             --namespace default \
             --values k8s/namespaces/values.yaml \
@@ -62,18 +63,24 @@ jobs:
           helm template cilium-business-unit-isolation k8s/cilium \
             --namespace default \
             > "$RUNNER_TEMP/cilium-rendered.yaml"
+          helm template argocd-config-dev k8s/argocd \
+            --namespace argocd \
+            --values k8s/argocd/config-values.yaml \
+            --set environment=dev \
+            > "$RUNNER_TEMP/argocd-config-dev-rendered.yaml"
+          helm template argocd-config-prod k8s/argocd \
+            --namespace argocd \
+            --values k8s/argocd/config-values.yaml \
+            --set environment=prod \
+            > "$RUNNER_TEMP/argocd-config-prod-rendered.yaml"
 
       - name: Parse Kubernetes and Helmfile YAML
         run: |
-          kubectl kustomize k8s/argocd > "$RUNNER_TEMP/argocd-resources.yaml"
           ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_stream(File.read(path)) }; puts "YAML is valid."' \
             k8s/helmfile.yaml \
-            k8s/argocd/helmfile.yaml \
-            k8s/argocd/kustomization.yaml \
-            k8s/argocd/namespace.yaml \
             k8s/argocd/values.yaml \
-            k8s/argocd/app-project.yaml \
-            k8s/argocd/application.yaml \
+            k8s/argocd/config-values.yaml \
+            k8s/argocd/Chart.yaml \
             k8s/namespaces/Chart.yaml \
             k8s/namespaces/values.yaml \
             k8s/namespaces/values-dev.yaml \
@@ -83,7 +90,8 @@ jobs:
             "$RUNNER_TEMP/namespaces-dev-rendered.yaml" \
             "$RUNNER_TEMP/namespaces-prod-rendered.yaml" \
             "$RUNNER_TEMP/cilium-rendered.yaml" \
-            "$RUNNER_TEMP/argocd-resources.yaml"
+            "$RUNNER_TEMP/argocd-config-dev-rendered.yaml" \
+            "$RUNNER_TEMP/argocd-config-prod-rendered.yaml"
 
   pr-helm-diff:
     name: Helm diff for trusted pull requests
@@ -200,5 +208,3 @@ jobs:
           helmfile -f k8s/helmfile.yaml -e prod diff
           helmfile -f k8s/helmfile.yaml -e prod sync
 
-      - name: Apply production Argo CD project and application
-        run: kubectl apply -k k8s/argocd
