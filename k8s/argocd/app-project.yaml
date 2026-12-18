@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: corp-bu-supply
-  namespace: argocd-nonprod
+  namespace: argocd
 spec:
   description: Applications owned by the supply business unit.
   sourceRepos:

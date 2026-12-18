@@ -2,11 +2,9 @@ environments:
   dev:
     values:
       - environment: dev
-        argocdNamespace: argocd-nonprod
   prod:
     values:
       - environment: prod
-        argocdNamespace: argocd-prod
 
 ---
 
@@ -24,7 +22,7 @@ releases:
     wait: true
 
   - name: argocd
-    namespace: "{{ .Values.argocdNamespace }}"
+    namespace: argocd
     chart: argo/argo-cd
     version: 7.7.12
     createNamespace: true
@@ -39,5 +37,5 @@ releases:
     namespace: default
     chart: ./cilium
     needs:
-      - "{{ .Values.argocdNamespace }}/argocd"
+      - "argocd/argocd"
     wait: true

@@ -40,7 +40,7 @@ jobs:
           helm repo update argo
           helm template argocd argo/argo-cd \
             --version 7.7.12 \
-            --namespace argocd-prod \
+            --namespace argocd \
             --values k8s/argocd/values.yaml \
             > "$RUNNER_TEMP/argocd-rendered.yaml"
 
@@ -65,7 +65,7 @@ jobs:
 
       - name: Parse Kubernetes and Helmfile YAML
         run: |
-          kubectl kustomize k8s/argocd > "$RUNNER_TEMP/argocd-prod-resources.yaml"
+          kubectl kustomize k8s/argocd > "$RUNNER_TEMP/argocd-resources.yaml"
           ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_stream(File.read(path)) }; puts "YAML is valid."' \
             k8s/helmfile.yaml \
             k8s/argocd/kustomization.yaml \
@@ -81,7 +81,7 @@ jobs:
             "$RUNNER_TEMP/namespaces-dev-rendered.yaml" \
             "$RUNNER_TEMP/namespaces-prod-rendered.yaml" \
             "$RUNNER_TEMP/cilium-rendered.yaml" \
-            "$RUNNER_TEMP/argocd-prod-resources.yaml"
+            "$RUNNER_TEMP/argocd-resources.yaml"
 
   pr-helm-diff:
     name: Helm diff for trusted pull requests

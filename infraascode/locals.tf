@@ -6,7 +6,6 @@
 locals {
   is_production             = lower(var.environment) == "prod"
   shared_environment_suffix = local.is_production ? "prod" : "nonprod"
-  argocd_namespace          = "argocd-${local.shared_environment_suffix}"
 
   namespace_access_groups = {
     for group in flatten([

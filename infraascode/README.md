@@ -122,7 +122,7 @@ Kubernetes namespaces:
 
 ### 5. Key Vault CSI and Workload Identity
 - AKS enables the OIDC issuer, workload identity, and the Key Vault Secrets Store CSI add-on with secret rotation.
-- The `aks_platform` module creates a shared Key Vault and grants the AKS Key Vault Secrets Provider managed identity the `Key Vault Secrets User` role. This is passwordless; use a `SecretProviderClass` in `argocd_namespace` to mount selected vault secrets into Argo CD pods. No secret values or mount definitions are created by default.
+- The `aks_platform` module creates a shared Key Vault and grants the AKS Key Vault Secrets Provider managed identity the `Key Vault Secrets User` role. This is passwordless; use a `SecretProviderClass` in the fixed `argocd` namespace to mount selected vault secrets into Argo CD pods. No secret values or mount definitions are created by default.
 - Each business unit module creates a user-assigned managed identity, federated credential bound to its namespace's `workload-identity` service account, and a `Key Vault Secrets User` role assignment scoped only to that unit's vault.
 - The eShop Key Vault stores `sql-connection-string-{environment}` with `Authentication=Active Directory Default`; it contains no SQL username or password. The eShop workload identity has read access to retrieve it.
 - Terraform exposes the secret's name as `sql_connection_string_secret_name`; it does not expose the connection string value.
@@ -138,7 +138,7 @@ Kubernetes namespaces:
 - Terraform outputs `workload_identity_*_name`, `workload_identity_*_client_id`, `workload_identity_*_principal_id`, and service account names. eShop SQL server endpoints are also available for application and database setup. The SQL role statements are examples; adjust them to the application's least-privilege needs.
 
 ### 6. Environment-specific names
-- Resource group, VNet, subnet, Key Vault, SQL, workload identity, and business-unit namespace names end in the environment (`dev` or `prod`). The Argo CD namespace uses the environment tier suffix: `argocd-nonprod` outside production and `argocd-prod` in production.
+- Resource group, VNet, subnet, Key Vault, SQL, workload identity, and business-unit namespace names end in the environment (`dev` or `prod`). The Argo CD namespace is always `argocd`.
 - The AKS cluster and shared ACR instead use the shared suffix `nonprod` for dev and `prod` for prod. For example, dev uses `corp-bu-shared-nonprod`, while its Kubernetes namespaces are `corp-bu-supply-dev` and `corp-bu-eshop-dev`.
 - Business-unit settings are grouped by key in `business_units` within each environment's tfvars. Each entry controls its namespace and Key Vault secrets.
 
@@ -152,7 +152,7 @@ Kubernetes namespaces:
 
 ### 8. Argo CD Installation
 - Argo CD is installed from the pinned upstream Helm chart using `k8s/helmfile.yaml`; Terraform provisions AKS but does not manage the Argo CD release.
-- Helmfile installs the namespace chart, Argo CD, and Cilium policies in dependency order. The environments create `argocd-nonprod` for dev and `argocd-prod` for prod. Run `helmfile -f k8s/helmfile.yaml -e dev apply` or use `-e prod`.
+- Helmfile installs the namespace chart, Argo CD, and Cilium policies in dependency order. Argo CD is installed in the fixed `argocd` namespace for both environments. Run `helmfile -f k8s/helmfile.yaml -e dev apply` or use `-e prod`.
 - Apply `k8s/argocd/app-project.yaml` and `k8s/argocd/application.yaml` after installing the chart. The application points at `apps/corp-bu-supply` in this repository.
 - On clusters previously using the `Microsoft.ArgoCD` extension, remove the extension before installing the Helm release. Review and apply the Terraform plan that removes the extension, then install Argo CD with Helmfile; this handoff can interrupt Argo CD.
 - No public Argo CD endpoint is required. The Argo CD server is configured as `ClusterIP`.

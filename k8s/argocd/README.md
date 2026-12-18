@@ -19,9 +19,9 @@ kubectl apply -k k8s/argocd
 
 The application reads `apps/corp-bu-supply` from this repository. The repository
 URL is its Git clone URL; the directory is configured separately as the
-Application's `spec.source.path`. The raw application manifests target the
-dev Argo CD and supply namespaces; the Kustomize configuration changes these to
-`argocd-prod` and `corp-bu-supply-prod`.
+Application's `spec.source.path`. The raw application manifests target the `argocd` namespace and the dev supply
+namespace; the Kustomize configuration changes the supply destination to
+`corp-bu-supply-prod`.
 The target directory is not present in this repository yet; add the supply
 workload manifests there before syncing the Application.
 

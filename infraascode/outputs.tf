@@ -243,13 +243,8 @@ output "eshop_dba_group_name" {
 }
 
 ###############################################################################
-# Argo CD & Kubernetes
+# Kubernetes
 ###############################################################################
-
-output "argocd_namespace" {
-  description = "Kubernetes namespace where Argo CD is installed."
-  value       = local.argocd_namespace
-}
 
 output "namespace_bu_supply" {
   description = "Configured name of the supply Kubernetes namespace."

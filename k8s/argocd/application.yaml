@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: corp-bu-supply
-  namespace: argocd-nonprod
+  namespace: argocd
 spec:
   project: corp-bu-supply
   source:
