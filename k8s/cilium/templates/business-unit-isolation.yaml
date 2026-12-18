@@ -1,33 +1,31 @@
+# cilium/templates/default-deny-all-corp-bu.yaml
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
-  name: isolate-eshop-from-supply
+  name: deny-all-cross-corp-bu
 spec:
+  # select all Pods in namespaces that start with "corp-bu-"
   endpointSelector:
-    matchLabels:
-      k8s:io.cilium.k8s.namespace.labels.business-unit: eshop
+    matchExpressions:
+      - key: k8s:io.cilium.k8s.namespace.name
+        operator: HasPrefix
+        values:
+          - "corp-bu-"
+  
+  # ===== deny ingress: Pods from other corp-bu- namespaces cannot access me =====
   ingressDeny:
     - fromEndpoints:
-        - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.business-unit: supply
+        - matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.name
+              operator: HasPrefix
+              values:
+                - "corp-bu-"
+  
+  # ===== deny egress: I cannot access Pods in other corp-bu- namespaces =====
   egressDeny:
     - toEndpoints:
-        - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.business-unit: supply
----
-apiVersion: cilium.io/v2
-kind: CiliumClusterwideNetworkPolicy
-metadata:
-  name: isolate-supply-from-eshop
-spec:
-  endpointSelector:
-    matchLabels:
-      k8s:io.cilium.k8s.namespace.labels.business-unit: supply
-  ingressDeny:
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.business-unit: eshop
-  egressDeny:
-    - toEndpoints:
-        - matchLabels:
-            k8s:io.cilium.k8s.namespace.labels.business-unit: eshop
+        - matchExpressions:
+            - key: k8s:io.cilium.k8s.namespace.name
+              operator: HasPrefix
+              values:
+                - "corp-bu-"

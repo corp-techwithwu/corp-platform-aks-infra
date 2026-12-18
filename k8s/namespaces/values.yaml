@@ -1,5 +1,5 @@
 environment: ""
 
 businessUnits:
-  - eshop
-  - supply
+  - corp-bu-eshop
+  - corp-bu-supply

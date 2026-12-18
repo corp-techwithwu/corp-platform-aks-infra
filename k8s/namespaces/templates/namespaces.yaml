@@ -3,7 +3,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: {{ printf "corp-bu-%s-%s" $unit $environment | quote }}
+  name: {{ printf "%s-%s" $unit $environment | quote }}
   labels:
     business-unit: {{ $unit | quote }}
     environment: {{ $environment | quote }}
