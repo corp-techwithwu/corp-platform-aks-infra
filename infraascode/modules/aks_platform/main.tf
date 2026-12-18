@@ -1,6 +1,6 @@
 ###############################################################################
 # AKS Platform Sub-Module
-# Provisions shared platform resources and configured AKS workload namespaces
+# Provisions shared AKS platform resources
 ###############################################################################
 
 # 1. Azure Container Registry (AVM Module)
