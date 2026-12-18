@@ -21,23 +21,11 @@ releases:
       - namespaces/values-{{ .Environment.Name }}.yaml
     wait: true
 
-  - name: argocd
-    namespace: argocd
-    chart: argo/argo-cd
-    version: 7.7.12
-    createNamespace: true
-    needs:
-      - default/business-unit-namespaces
-    values:
-      - argocd/values.yaml
-    wait: true
-    timeout: 600
-
   - name: argocd-config
     namespace: argocd
     chart: ./argocd
     needs:
-      - "argocd/argocd"
+      - "default/business-unit-namespaces"
     values:
       - argocd/config-values.yaml
       - argocd/values-{{ .Environment.Name }}.yaml

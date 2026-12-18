@@ -1,0 +1,26 @@
+environments:
+  dev:
+    values:
+      - environment: dev
+  prod:
+    values:
+      - environment: prod
+
+---
+
+repositories:
+  - name: argo
+    url: https://argoproj.github.io/argo-helm
+
+releases:
+  - name: argocd
+    namespace: argocd
+    chart: argo/argo-cd
+    version: 7.7.12
+    createNamespace: true
+    needs:
+      - default/business-unit-namespaces
+    values:
+      - argocd/values.yaml
+    wait: true
+    timeout: 600
