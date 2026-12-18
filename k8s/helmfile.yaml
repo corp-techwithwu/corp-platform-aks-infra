@@ -1,0 +1,43 @@
+environments:
+  dev:
+    values:
+      - environment: dev
+        argocdNamespace: argocd-nonprod
+  prod:
+    values:
+      - environment: prod
+        argocdNamespace: argocd-prod
+
+---
+
+repositories:
+  - name: argo
+    url: https://argoproj.github.io/argo-helm
+
+releases:
+  - name: business-unit-namespaces
+    namespace: default
+    chart: ./namespaces
+    values:
+      - namespaces/values.yaml
+      - namespaces/values-{{ .Environment.Name }}.yaml
+    wait: true
+
+  - name: argocd
+    namespace: "{{ .Values.argocdNamespace }}"
+    chart: argo/argo-cd
+    version: 7.7.12
+    createNamespace: true
+    needs:
+      - default/business-unit-namespaces
+    values:
+      - argocd/values.yaml
+    wait: true
+    timeout: 600
+
+  - name: cilium-business-unit-isolation
+    namespace: default
+    chart: ./cilium
+    needs:
+      - "{{ .Values.argocdNamespace }}/argocd"
+    wait: true

@@ -1,13 +1,17 @@
 # Cilium business-unit isolation
 
-After creating the business-unit namespaces outside Terraform, label them and
-apply `business-unit-isolation.yaml` to the cluster:
+From the repository root, select the matching AKS context and apply the
+Kubernetes Helmfile:
 
 ```powershell
-kubectl label namespace corp-bu-eshop-dev business-unit=eshop --overwrite
-kubectl label namespace corp-bu-supply-dev business-unit=supply --overwrite
-kubectl apply -f k8s/cilium/business-unit-isolation.yaml
+helmfile -f k8s/helmfile.yaml -e dev apply
 ```
+
+Use `-e prod` for production. Helmfile dependencies enforce this order:
+business-unit namespaces first, Argo CD second, and Cilium isolation policies
+last. The namespace chart applies the `business-unit` labels required by the
+policies and keeps namespaces on uninstall to avoid accidentally deleting
+workloads with the Helm release.
 
 The cluster-wide policies deny both ingress and egress between eShop and supply
 workloads, without restricting traffic to other namespaces. Replace the `-dev`

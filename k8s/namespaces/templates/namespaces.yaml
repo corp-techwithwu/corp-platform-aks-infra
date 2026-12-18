@@ -1,0 +1,13 @@
+{{- $environment := required "Set environment to dev or prod." .Values.environment }}
+{{- range $unit := .Values.businessUnits }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ printf "corp-bu-%s-%s" $unit $environment | quote }}
+  labels:
+    business-unit: {{ $unit | quote }}
+    environment: {{ $environment | quote }}
+  annotations:
+    helm.sh/resource-policy: keep
+---
+{{- end }}

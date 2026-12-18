@@ -4,12 +4,14 @@ Install Argo CD with the pinned upstream Helm chart:
 
 ```powershell
 helm plugin install https://github.com/databus23/helm-diff --version v3.9.12
-helmfile -f k8s/argocd/helmfile.yaml -e dev apply
+helmfile -f k8s/helmfile.yaml -e dev apply
 ```
 
-For production, use `-e prod`; `helmfile diff` requires the Helm Diff plugin and
-shows the chart changes before applying them. The production overlay targets the
-prod Argo CD and supply namespaces:
+Use `-e prod` for production. The Helmfile dependency order creates the
+business-unit namespaces, installs Argo CD, then applies the Cilium isolation
+policies. `helmfile diff` requires the Helm Diff plugin and shows the changes
+before applying them. After installation, apply the Argo CD project and
+application:
 
 ```powershell
 kubectl apply -k k8s/argocd
@@ -31,6 +33,6 @@ The `Kubernetes Test & Deploy` GitHub Actions workflow validates pull requests
 that change `k8s/**`, shows a live Helm diff for trusted same-repository pull
 requests, and diffs again immediately before deploying changes merged to `main`
 to the prod AKS cluster. Forked pull requests still run static validation but
-skip the live diff because they do not have Azure credentials. The workflow
-expects Terraform to have already provisioned the cluster and workload
-namespaces.
+skip the live diff because they do not have Azure credentials. Terraform must
+provision the AKS cluster before the workflow runs; Helmfile creates the
+workload namespaces as the first release.

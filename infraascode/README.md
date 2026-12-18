@@ -65,7 +65,7 @@ rg_bu_supply:
   Key Vault and a supply-scoped workload identity in a separate resource group
 
 Kubernetes namespaces:
-  Created and labeled outside Terraform; names are configured under business_units
+  Created and labeled by the Helm chart in k8s/namespaces
 ```
 
 ---
@@ -80,7 +80,7 @@ Kubernetes namespaces:
 | **Key Vault** | `Azure/avm-res-keyvault-vault/azurerm` | `~> 0.9.0` | Secret store with RBAC auth and public endpoint |
 | **Azure Provider** | `hashicorp/azurerm` | `~> 4.35` | Core Azure resource lifecycle provider |
 | **Microsoft Entra Provider** | `hashicorp/azuread` | `~> 3.0` | Creates the AKS access and eShop database administrator groups |
-| **Argo CD** | Helm chart in `k8s/argocd/helmfile.yaml` | Helmfile-managed | Installs Argo CD and configures the supply application |
+| **Argo CD** | Helm chart in `k8s/helmfile.yaml` | Helmfile-managed | Installs namespaces, Argo CD, and Cilium policies |
 
 ---
 
@@ -109,7 +109,7 @@ Kubernetes namespaces:
   ```
 - Key Vault public endpoints allow public network traffic; secret access remains controlled by Entra RBAC. eShop SQL also uses a public endpoint, and its firewall permits all public IPv4 addresses; restrict this rule to trusted client ranges before production use.
 - Cilium policies on AKS provide the workload-level namespace and port controls described below.
-- Create business-unit namespaces outside Terraform with `business-unit=eshop` or `business-unit=supply` labels for Cilium policy selection.
+- Create business-unit namespaces with the Helm chart in `k8s/namespaces`; it applies the `business-unit=eshop` or `business-unit=supply` labels required by Cilium.
 
 ### 3. Observability (Existing Resources Only)
 - No new Log Analytics or Azure Monitor workspaces are created.
@@ -118,7 +118,7 @@ Kubernetes namespaces:
 
 ### 4. Cilium & Baseline Network Policies
 - AKS installs and manages Cilium through `network_plugin = "azure"`, `network_plugin_mode = "overlay"`, `network_data_plane = "cilium"`, and `network_policy = "cilium"`. Do not deploy a second Cilium Helm release.
-- `k8s/cilium/business-unit-isolation.yaml` defines reciprocal cluster-wide deny policies for eShop and supply. They block ingress and egress between the two business units while leaving other namespace traffic unchanged.
+- The Cilium chart in `k8s/cilium` defines reciprocal cluster-wide deny policies for eShop and supply. It blocks ingress and egress between the two business units while leaving other namespace traffic unchanged.
 
 ### 5. Key Vault CSI and Workload Identity
 - AKS enables the OIDC issuer, workload identity, and the Key Vault Secrets Store CSI add-on with secret rotation.
@@ -143,7 +143,7 @@ Kubernetes namespaces:
 - Business-unit settings are grouped by key in `business_units` within each environment's tfvars. Each entry controls its namespace and Key Vault secrets.
 
 ### 7. Kubernetes Namespaces
-- Terraform does not create or manage Kubernetes namespaces. Create the eShop and supply namespaces outside Terraform using the names configured under `business_units` in the selected environment's tfvars, and label them `business-unit=eshop` or `business-unit=supply` for Cilium.
+- Terraform does not create or manage Kubernetes namespaces. Install the Helm chart in `k8s/namespaces` for the target environment before applying namespace-scoped role assignments.
 - Existing namespace resources are removed from Terraform state without being deleted. Namespace-scoped Azure role assignments require the corresponding namespaces to exist.
 - Terraform creates a `${organization}-aks-admins-{nonprod|prod}` Entra security group and associates it with AKS administrator access, including **Azure Kubernetes Service RBAC Cluster Admin**. For each business-unit namespace, it also creates leader, developer, and QA security groups whose names end in `-nonprod` or `-prod`. Leaders receive **Azure Kubernetes Service RBAC Admin**, developers receive **Azure Kubernetes Service RBAC Writer**, and QA receives **Azure Kubernetes Service RBAC Reader**, each scoped to its namespace. Every generated group also receives **Azure Kubernetes Service Cluster User Role** on the cluster.
 - Group membership is not managed by Terraform. Add the appropriate users to the generated Entra groups; their names and object IDs are available in Terraform outputs.
@@ -151,8 +151,8 @@ Kubernetes namespaces:
 - The Terraform identity needs Microsoft Graph permissions to create Entra groups (`Group.Create` and `Application.Read.All`, `User.Read.All`, or `Directory.Read.All`) and Azure permission to create role assignments at the AKS cluster scope.
 
 ### 8. Argo CD Installation
-- Argo CD is installed from the pinned upstream Helm chart using `k8s/argocd/helmfile.yaml`; Terraform provisions AKS but does not manage the Argo CD release.
-- The Helmfile environments create `argocd-nonprod` for dev and `argocd-prod` for prod. Run `helmfile -f k8s/argocd/helmfile.yaml -e dev apply` or use `-e prod`.
+- Argo CD is installed from the pinned upstream Helm chart using `k8s/helmfile.yaml`; Terraform provisions AKS but does not manage the Argo CD release.
+- Helmfile installs the namespace chart, Argo CD, and Cilium policies in dependency order. The environments create `argocd-nonprod` for dev and `argocd-prod` for prod. Run `helmfile -f k8s/helmfile.yaml -e dev apply` or use `-e prod`.
 - Apply `k8s/argocd/app-project.yaml` and `k8s/argocd/application.yaml` after installing the chart. The application points at `apps/corp-bu-supply` in this repository.
 - On clusters previously using the `Microsoft.ArgoCD` extension, remove the extension before installing the Helm release. Review and apply the Terraform plan that removes the extension, then install Argo CD with Helmfile; this handoff can interrupt Argo CD.
 - No public Argo CD endpoint is required. The Argo CD server is configured as `ClusterIP`.
@@ -169,7 +169,7 @@ Kubernetes namespaces:
 1. Azure CLI authenticated (`az login`) or GitHub OIDC credentials configured.
 2. An existing Azure Storage Account for Terraform remote state (configured in `env/{environment}/backend.hcl`).
 3. An existing Log Analytics Workspace ID.
-4. Terraform creates the AKS administrator, namespace access, and eShop database administrator groups. Business-unit namespaces must exist before applying namespace-scoped role assignments.
+4. Terraform creates the AKS administrator, namespace access, and eShop database administrator groups. Install the business-unit namespace Helm chart before applying namespace-scoped role assignments.
 5. The Terraform identity must have the Microsoft Graph and Azure role assignment permissions described above. GitHub Actions uses its Azure OIDC identity for these operations.
 
 ### Step 1: Initialize Terraform
@@ -193,13 +193,13 @@ terraform fmt -check -recursive
 terraform validate
 ```
 
-For a brand-new deployment, bootstrap AKS first. Namespace creation and Argo CD installation are handled outside Terraform:
+For a brand-new deployment, bootstrap AKS first:
 
 ```bash
 terraform apply -target=module.aks_platform -var-file="env/dev/terraform.tfvars"
 ```
 
-After AKS is ready, create the business-unit namespaces with their required `business-unit` labels, then install Argo CD with `helmfile -f k8s/argocd/helmfile.yaml -e dev apply` (or `-e prod`) using a kubeconfig with cluster access. Terraform no longer configures a Kubernetes provider, so its plans do not require a live Kubernetes API connection.
+After AKS is ready, run `helmfile -f k8s/helmfile.yaml -e dev apply` from the repository root (or use `-e prod`). This creates the business-unit namespaces before installing Argo CD, then applies Cilium policies. Run a normal Terraform plan/apply afterward so namespace-scoped role assignments target existing namespaces. Terraform does not configure a Kubernetes provider, so its plans do not require a live Kubernetes API connection.
 
 For an existing environment previously managed by the AKS extension, back up remote state and review the plan that removes the extension before applying it. Install the Helm release after the extension is removed; Argo CD may be interrupted during the handoff.
 
